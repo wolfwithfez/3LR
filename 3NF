@@ -1,0 +1,58 @@
+-- Создание базы данных
+CREATE DATABASE ski_rental_3nf;
+\c ski_rental_3nf;
+
+-- 1. Таблица клиентов
+CREATE TABLE client (
+    client_id SERIAL PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    phone VARCHAR(20) NOT NULL UNIQUE,
+    birth_date DATE,
+    passport VARCHAR(20) UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2. Таблица инвентаря
+CREATE TABLE inventory (
+    inventory_id SERIAL PRIMARY KEY,
+    type VARCHAR(50) NOT NULL CHECK (type IN ('лыжи', 'сноуборд', 'ботинки', 'шлем', 'палки')),
+    size VARCHAR(10),
+    brand VARCHAR(50),
+    rental_price_per_hour DECIMAL(10,2) NOT NULL,
+    purchase_date DATE,
+    is_available BOOLEAN DEFAULT TRUE
+);
+
+-- 3. Таблица пунктов проката
+CREATE TABLE rental_point (
+    point_id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    location VARCHAR(200) NOT NULL,
+    phone VARCHAR(20)
+);
+
+-- 4. Таблица сотрудников
+CREATE TABLE employee (
+    employee_id SERIAL PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    position VARCHAR(50) NOT NULL,
+    hire_date DATE
+);
+
+-- 5. Таблица аренды (факт продаж)
+CREATE TABLE rental (
+    rental_id SERIAL PRIMARY KEY,
+    rent_dt TIMESTAMP NOT NULL,
+    return_dt TIMESTAMP,
+    total_amount DECIMAL(10,2),
+    status VARCHAR(20) DEFAULT 'active' CHECK (status IN ('active', 'returned', 'overdue')),
+    client_id INT NOT NULL REFERENCES client(client_id),
+    inventory_id INT NOT NULL REFERENCES inventory(inventory_id),
+    point_id INT NOT NULL REFERENCES rental_point(point_id),
+    employee_id INT NOT NULL REFERENCES employee(employee_id)
+);
+
+-- Индексы для производительности
+CREATE INDEX idx_rental_dates ON rental(rent_dt, return_dt);
+CREATE INDEX idx_rental_client ON rental(client_id);
+CREATE INDEX idx_inventory_type ON inventory(type);
