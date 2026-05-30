@@ -1,0 +1,120 @@
+-- Создание базы данных
+CREATE DATABASE ski_rental_datavault;
+\c ski_rental_datavault;
+
+-- ============ ХАБЫ (Hubs) ============
+
+-- Хаб клиентов
+CREATE TABLE h_client (
+    h_client_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    client_bk VARCHAR(50) NOT NULL UNIQUE,  -- бизнес-ключ (например, номер паспорта)
+    load_dt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(50) NOT NULL
+);
+
+-- Хаб инвентаря
+CREATE TABLE h_inventory (
+    h_inventory_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    inventory_bk VARCHAR(50) NOT NULL UNIQUE,  -- инвентарный номер
+    load_dt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(50) NOT NULL
+);
+
+-- Хаб пункта проката
+CREATE TABLE h_rental_point (
+    h_point_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    point_bk VARCHAR(50) NOT NULL UNIQUE,  -- код пункта
+    load_dt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(50) NOT NULL
+);
+
+-- Хаб сотрудника
+CREATE TABLE h_employee (
+    h_employee_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    employee_bk VARCHAR(50) NOT NULL UNIQUE,  -- табельный номер
+    load_dt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(50) NOT NULL
+);
+
+-- ============ САТЕЛЛИТЫ (Satellites) ============
+
+-- Сателлит клиента (атрибуты + история)
+CREATE TABLE s_client (
+    s_client_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    h_client_id UUID NOT NULL REFERENCES h_client(h_client_id),
+    full_name VARCHAR(100) NOT NULL,
+    phone VARCHAR(20),
+    birth_date DATE,
+    passport VARCHAR(20),
+    load_dt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    hash_diff VARCHAR(64) NOT NULL  -- хэш для отслеживания изменений
+);
+
+-- Сателлит инвентаря
+CREATE TABLE s_inventory (
+    s_inventory_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    h_inventory_id UUID NOT NULL REFERENCES h_inventory(h_inventory_id),
+    type VARCHAR(50) NOT NULL,
+    size VARCHAR(10),
+    brand VARCHAR(50),
+    rental_price_per_hour DECIMAL(10,2),
+    purchase_date DATE,
+    load_dt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    hash_diff VARCHAR(64) NOT NULL
+);
+
+-- Сателлит пункта проката
+CREATE TABLE s_rental_point (
+    s_point_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    h_point_id UUID NOT NULL REFERENCES h_rental_point(h_point_id),
+    name VARCHAR(100) NOT NULL,
+    location VARCHAR(200),
+    phone VARCHAR(20),
+    load_dt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    hash_diff VARCHAR(64) NOT NULL
+);
+
+-- Сателлит сотрудника
+CREATE TABLE s_employee (
+    s_employee_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    h_employee_id UUID NOT NULL REFERENCES h_employee(h_employee_id),
+    full_name VARCHAR(100) NOT NULL,
+    position VARCHAR(50),
+    hire_date DATE,
+    load_dt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    hash_diff VARCHAR(64) NOT NULL
+);
+
+-- ============ ЛИНКИ (Links) ============
+
+-- Линк аренды (связь между всеми хабами)
+CREATE TABLE l_rental (
+    l_rental_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    h_client_id UUID NOT NULL REFERENCES h_client(h_client_id),
+    h_inventory_id UUID NOT NULL REFERENCES h_inventory(h_inventory_id),
+    h_point_id UUID NOT NULL REFERENCES h_rental_point(h_point_id),
+    h_employee_id UUID NOT NULL REFERENCES h_employee(h_employee_id),
+    load_dt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    record_source VARCHAR(50) NOT NULL
+);
+
+-- Сателлит линка аренды (события аренды с историей)
+CREATE TABLE s_rental (
+    s_rental_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    l_rental_id UUID NOT NULL REFERENCES l_rental(l_rental_id),
+    rent_dt TIMESTAMP NOT NULL,
+    return_dt TIMESTAMP,
+    total_amount DECIMAL(10,2),
+    status VARCHAR(20),
+    load_dt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    hash_diff VARCHAR(64) NOT NULL
+);
+
+-- Индексы для производительности в Data Vault
+CREATE INDEX idx_h_client_bk ON h_client(client_bk);
+CREATE INDEX idx_h_inventory_bk ON h_inventory(inventory_bk);
+CREATE INDEX idx_s_client_h_id ON s_client(h_client_id);
+CREATE INDEX idx_s_inventory_h_id ON s_inventory(h_inventory_id);
+CREATE INDEX idx_l_rental_client ON l_rental(h_client_id);
+CREATE INDEX idx_l_rental_inventory ON l_rental(h_inventory_id);
+CREATE INDEX idx_s_rental_l_id ON s_rental(l_rental_id);
